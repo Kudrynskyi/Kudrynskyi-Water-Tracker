@@ -1,0 +1,941 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Daily Drink · Interactive demo</title>
+<meta name="description" content="Clickable iOS and Android demo of Daily Drink, a daily water intake tracker.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Tokens from Figma "Daily Drink · Tokens" (Light) */
+:root{
+  --primary:#0057b8; --on-primary:#fff; --pc:#dcebff; --opc:#00305f;
+  --water:#0f7fbf; --track:#d9eef9;
+  --bg:#f2f4f7; --surface:#fff; --sv:#e8ecf1; --divider:#dde2e8;
+  --t1:#0b1220; --t2:#4a5361; --outline:#7a8494;
+  --success:#17703f; --sc:#ddf5e6; --danger:#b3261e;
+  --ios-green:#34c759;
+  --font:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:var(--font);color:var(--t1);background:#e3e7ed;-webkit-font-smoothing:antialiased;display:flex;flex-direction:column;min-height:100%}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible{outline:3px solid var(--primary);outline-offset:2px}
+svg{display:block}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ---------- Presenter chrome ---------- */
+.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 24px;background:#fff;border-bottom:1px solid var(--divider)}
+.brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+.brand .logo{width:36px;height:36px;border-radius:10px;background:var(--primary);color:#fff;display:grid;place-items:center}
+.brand h1{font-size:17px;margin:0;font-weight:700}
+.brand p{font-size:13px;margin:2px 0 0;color:var(--t2)}
+.switch-view{display:flex;background:var(--sv);border-radius:10px;padding:3px}
+.switch-view button{padding:8px 16px;border-radius:8px;font-size:14px;font-weight:600;color:var(--t2);min-height:36px}
+.switch-view button[aria-checked="true"]{background:#fff;color:var(--t1);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.reset{font-size:14px;font-weight:600;color:var(--primary);padding:8px 12px;border-radius:8px;min-height:36px}
+.reset:hover{background:var(--pc)}
+#stage{flex:1;display:flex;justify-content:center;align-items:flex-start;gap:48px;padding:24px 16px 8px;flex-wrap:wrap}
+.dev-wrap{display:flex;flex-direction:column;align-items:center;gap:12px}
+.dev-cap{font-size:13px;color:var(--t2);font-weight:500}
+.hint{text-align:center;font-size:13px;color:var(--t2);margin:4px 16px 20px;line-height:1.5}
+.hint a{color:var(--primary)}
+
+/* ---------- Device frames ---------- */
+.frame{position:relative;background:#0d0f12;box-shadow:0 30px 60px -20px rgba(16,24,40,.35),0 0 0 1px rgba(0,0,0,.4)}
+.frame.ios{padding:12px;border-radius:66px}
+.frame.android{padding:10px;border-radius:44px}
+.app{position:relative;overflow:hidden;background:var(--bg);isolation:isolate}
+.ios .app{width:402px;height:874px;border-radius:54px}
+.android .app{width:412px;height:917px;border-radius:34px}
+.island{position:absolute;z-index:60;top:23px;left:50%;transform:translateX(-50%);width:124px;height:36px;border-radius:20px;background:#000;pointer-events:none}
+.punch{position:absolute;z-index:60;top:27px;left:50%;transform:translateX(-50%);width:18px;height:18px;border-radius:50%;background:#000;pointer-events:none}
+body.phone{overflow:hidden}
+body.phone .top{padding:8px 12px;gap:8px;flex-wrap:nowrap}
+body.phone .brand p,body.phone .brand h1,body.phone .hint,body.phone .dev-cap,body.phone [data-view=both]{display:none}
+body.phone .brand{margin-right:auto}
+body.phone #stage{padding:0;gap:0}
+body.phone .frame{padding:0;border-radius:0;box-shadow:none}
+body.phone .app{border-radius:0}
+body.phone .island,body.phone .punch{display:none}
+body.phone .switch-view button{padding:8px 12px}
+
+/* ---------- Status bar ---------- */
+.status{position:absolute;z-index:40;top:0;left:0;right:0;background:rgba(242,244,247,.92);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:space-between;pointer-events:none}
+.ios .status{height:62px;padding:4px 34px 0 48px;font-size:17px;font-weight:600}
+.android .status{height:52px;padding:0 24px 0 24px;font-size:14px;font-weight:500}
+.status .sicons{display:flex;gap:6px;align-items:center}
+
+/* ---------- Scroll area ---------- */
+.scroller{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;scrollbar-width:none;overscroll-behavior:contain}
+.scroller::-webkit-scrollbar{display:none}
+.ios .scroller{padding:70px 16px 120px}
+.android .scroller{padding:58px 16px 120px}
+.screen{animation:fade .18s ease-out}
+@keyframes fade{from{opacity:.4}to{opacity:1}}
+
+/* ---------- Type ---------- */
+.ios .h-large{font-size:34px;line-height:41px;font-weight:700;margin:4px 0 14px}
+.android .h-large{font-size:28px;line-height:36px;font-weight:400;margin:4px 0 16px}
+.date{color:var(--t2);margin:0}
+.ios .date{font-size:15px;line-height:20px;margin-top:2px}
+.android .date{font-size:14px;line-height:20px}
+.ios .sec{font-size:13px;line-height:18px;color:var(--t2);text-transform:uppercase;letter-spacing:.02em;margin:22px 16px 8px;font-weight:400}
+.android .sec{font-size:14px;line-height:20px;color:var(--primary);font-weight:600;margin:22px 0 8px}
+.sec-row{display:flex;justify-content:space-between;align-items:baseline;margin:22px 0 10px}
+.sec-row h2{margin:0}
+.ios .sec-row h2{font-size:17px;font-weight:600}
+.android .sec-row h2{font-size:16px;font-weight:500}
+.sec-row span{font-size:14px;color:var(--t2)}
+.foot{font-size:13px;line-height:18px;color:var(--t2);margin:8px 16px 0}
+.android .foot{margin:8px 0 0}
+
+/* ---------- Cards and lists ---------- */
+.card{background:var(--surface);border-radius:16px}
+.android .card{border-radius:16px}
+.list{background:var(--surface);border-radius:16px;overflow:hidden}
+.ios .list{border-radius:14px}
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;min-height:48px;padding:12px 16px;position:relative}
+.ios .row{min-height:48px;font-size:17px}
+.android .row{min-height:56px;font-size:16px;padding:14px 16px}
+.row+.row::before{content:"";position:absolute;top:0;right:0;left:16px;height:1px;background:var(--divider)}
+.row .grow{flex:1;min-width:0}
+.row .val{color:var(--t2);white-space:nowrap}
+.row .sub{display:block;font-size:13px;color:var(--t2);margin-top:2px;line-height:18px}
+.android .row .sub{font-size:14px;line-height:20px}
+.row .chev{color:var(--t2);flex:none}
+button.row:active{background:var(--sv)}
+.row[aria-disabled="true"]{opacity:.45}
+
+/* ---------- Today ---------- */
+.t-head{display:flex;justify-content:space-between;align-items:flex-end}
+.t-head .h-large{margin-bottom:12px}
+.fab-ios{width:44px;height:44px;border-radius:50%;background:var(--primary);color:#fff;display:grid;place-items:center;margin-bottom:16px;box-shadow:0 4px 10px rgba(0,87,184,.3)}
+.ios .fab-ios{width:44px;height:44px}
+.week{display:flex;justify-content:space-between;padding:12px 10px}
+.wd{display:flex;flex-direction:column;align-items:center;gap:6px;width:44px;font-size:12px;font-weight:500;color:var(--t2)}
+.wd.today{color:var(--t1);font-weight:700}
+.wd .dot{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:500}
+.wd .dot.met{background:var(--water);color:#fff}
+.wd .dot.miss{border:1.5px solid var(--outline);color:var(--t2)}
+.wd .dot.cur{border:2px solid var(--primary);color:var(--primary);font-weight:600}
+.wd .dot.cur.met{border-color:var(--primary);color:#fff;box-shadow:0 0 0 2px #fff inset}
+.ringcard{margin-top:16px;padding:20px 16px 18px;display:flex;flex-direction:column;align-items:center}
+.ring{position:relative;width:180px;height:180px}
+.ring svg circle{transition:stroke-dashoffset .6s cubic-bezier(.2,.8,.2,1)}
+.ring .in{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.ios .ring .big{font-size:44px;line-height:52px;font-weight:700;letter-spacing:-.5px}
+.android .ring .big{font-size:36px;line-height:44px;font-weight:400}
+.ring .of{font-size:14px;color:var(--t2)}
+.ring .pct{font-size:15px;font-weight:600;color:var(--primary);margin-top:2px}
+.msg{margin:16px 0 0;font-size:16px;text-align:center;line-height:22px}
+.ios .msg{font-size:17px}
+.chip-s{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:4px 12px;border-radius:999px;background:var(--sc);color:var(--success);font-size:13px;font-weight:600}
+.quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.qa{display:flex;flex-direction:column;align-items:center;padding:14px 4px 12px;gap:4px;background:var(--surface);border-radius:16px;min-height:96px;transition:transform .1s}
+.qa:active{transform:scale(.96)}
+.qa .ic{width:40px;height:40px;border-radius:50%;background:var(--pc);color:var(--opc);display:grid;place-items:center;margin-bottom:4px}
+.qa b{font-size:16px;font-weight:600}
+.android .qa b{font-weight:500}
+.qa small{font-size:12px;color:var(--t2);font-weight:500}
+.drink .ic{width:36px;height:36px;border-radius:50%;background:var(--pc);color:var(--opc);display:grid;place-items:center;flex:none}
+.drink .amt{font-weight:600}
+.android .drink .amt{font-weight:500}
+.empty{padding:20px 16px;color:var(--t2);font-size:15px;text-align:center}
+.fab-and{position:absolute;z-index:30;right:16px;bottom:108px;height:56px;border-radius:16px;background:var(--pc);color:var(--opc);display:flex;align-items:center;gap:10px;padding:0 20px 0 16px;font-size:14px;font-weight:600;box-shadow:0 3px 6px rgba(0,0,0,.15),0 1px 2px rgba(0,0,0,.2);transition:padding .2s,width .2s}
+.fab-and.small{padding:0 16px}
+.fab-and.small span{display:none}
+.fab-and[hidden]{display:none}
+
+/* ---------- Tab bars ---------- */
+.tabs{position:absolute;z-index:35;display:flex}
+.ios .tabs{left:16px;right:16px;bottom:26px;height:62px;border-radius:31px;background:rgba(255,255,255,.86);backdrop-filter:blur(20px) saturate(1.6);-webkit-backdrop-filter:blur(20px) saturate(1.6);box-shadow:0 8px 24px rgba(16,24,40,.12),0 0 0 .5px rgba(0,0,0,.08);padding:4px}
+.ios .tab{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:27px;font-size:10px;font-weight:500;letter-spacing:.1px;color:var(--t1)}
+.ios .tab[aria-selected="true"]{background:var(--pc);color:var(--primary)}
+.android .tabs{left:0;right:0;bottom:0;height:104px;background:var(--sv);padding:12px 0 24px}
+.android .tab{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:500;color:var(--t2)}
+.android .tab .ind{width:56px;height:32px;border-radius:16px;display:grid;place-items:center;transition:background .2s}
+.android .tab[aria-selected="true"]{color:var(--t1);font-weight:700}
+.android .tab[aria-selected="true"] .ind{background:var(--pc);color:var(--opc)}
+.homebar{position:absolute;z-index:36;left:50%;bottom:8px;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:var(--t1);pointer-events:none}
+.android .homebar{width:108px;height:4px;bottom:10px}
+
+/* ---------- Segmented ---------- */
+.ios .seg{display:flex;background:var(--sv);border-radius:9px;padding:2px;margin-bottom:16px}
+.ios .seg button{flex:1;height:36px;border-radius:7px;font-size:15px;color:var(--t1)}
+.ios .seg button[aria-checked="true"]{background:#fff;font-weight:600;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.android .seg{display:flex;margin-bottom:16px}
+.android .seg button{flex:1;height:44px;border:1px solid var(--outline);font-size:14px;font-weight:500;display:flex;align-items:center;justify-content:center;gap:6px}
+.android .seg button+button{border-left:0}
+.android .seg button:first-child{border-radius:22px 0 0 22px}
+.android .seg button:last-child{border-radius:0 22px 22px 0}
+.android .seg button[aria-checked="true"]{background:var(--pc);color:var(--opc)}
+
+/* ---------- History ---------- */
+.chart-card{padding:14px 16px 16px}
+.cnav{display:flex;align-items:center;justify-content:space-between}
+.cnav .t{text-align:center}
+.cnav .t b{display:block;font-size:17px;font-weight:600}
+.android .cnav .t b{font-size:16px;font-weight:500}
+.cnav .t span{font-size:14px;color:var(--t2)}
+.navbtn{width:44px;height:44px;border-radius:50%;background:var(--sv);display:grid;place-items:center;color:var(--t1)}
+.navbtn:disabled{opacity:.35;cursor:default}
+.avg-l{font-size:15px;color:var(--t2);margin:14px 0 2px}
+.avg-v{font-size:22px;font-weight:700;margin:0}
+.android .avg-v{font-weight:400;font-size:22px}
+.chart{position:relative;height:150px;margin-top:16px;display:flex;align-items:flex-end;gap:var(--gap,10px)}
+.goal-line{position:absolute;left:0;right:0;border-top:1.5px dashed var(--t2);pointer-events:none;z-index:2}
+.barb{flex:1;height:100%;display:flex;align-items:flex-end;justify-content:center;border-radius:6px;min-width:0}
+.bar{width:100%;max-width:34px;border-radius:6px 6px 3px 3px;background:var(--water);transition:height .5s cubic-bezier(.2,.8,.2,1)}
+.bar.under{background:var(--outline)}
+.bar.none{background:transparent}
+.barb[aria-pressed="true"] .bar{outline:3px solid var(--opc);outline-offset:2px}
+.xl{display:flex;gap:var(--gap,10px);margin-top:8px}
+.xl span{flex:1;text-align:center;font-size:13px;color:var(--t2);min-width:0}
+.xl span.cur{color:var(--t1);font-weight:700;font-size:15px}
+.legend{display:flex;gap:16px;margin-top:16px;font-size:13px;color:var(--t2);flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.legend i.dash{width:14px;height:0;border-top:1.5px solid var(--t2);border-radius:0;vertical-align:3px}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px}
+.stat{padding:12px}
+.stat b{display:block;font-size:17px;font-weight:600}
+.android .stat b{font-weight:500;font-size:16px}
+.stat span{font-size:13px;color:var(--t2)}
+.badge{font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;background:var(--sv);color:var(--t1);white-space:nowrap}
+.badge.ok{background:var(--sc);color:var(--success)}
+
+/* ---------- Switches ---------- */
+.sw{flex:none;position:relative;display:inline-block}
+.ios .sw{width:51px;height:31px;border-radius:16px;background:#e3e3e8;transition:background .2s}
+.ios .sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 1px 1px rgba(0,0,0,.16);transition:transform .2s}
+.ios .sw[aria-checked="true"]{background:var(--ios-green)}
+.ios .sw[aria-checked="true"]::after{transform:translateX(20px)}
+.android .sw{width:52px;height:32px;border-radius:16px;background:var(--sv);border:2px solid var(--outline);transition:background .2s}
+.android .sw::after{content:"";position:absolute;top:6px;left:6px;width:16px;height:16px;border-radius:50%;background:var(--outline);transition:all .2s}
+.android .sw[aria-checked="true"]{background:var(--primary);border-color:var(--primary)}
+.android .sw[aria-checked="true"]::after{top:2px;left:22px;width:24px;height:24px;background:#fff}
+.sw-row{cursor:pointer}
+
+/* ---------- Reminders ---------- */
+.times{display:flex;gap:8px;padding:12px;flex-wrap:wrap}
+.tchip{flex:1;min-width:70px;height:40px;border-radius:20px;background:var(--sv);display:flex;align-items:center;justify-content:center;gap:4px;font-size:16px;font-weight:600}
+.android .tchip{font-weight:500;border-radius:20px}
+.tchip.next{background:var(--pc);color:var(--opc)}
+.linkbtn{color:var(--primary);font-weight:600;font-size:15px;padding:12px 16px;min-height:44px}
+.android .linkbtn{padding:12px 0;font-size:14px}
+
+/* ---------- Profile ---------- */
+.pcard{display:flex;align-items:center;gap:14px;padding:16px;width:100%;text-align:left}
+.avatar{width:56px;height:56px;border-radius:50%;background:var(--pc);color:var(--opc);display:grid;place-items:center;font-size:18px;font-weight:600;flex:none}
+.pcard b{display:block;font-size:17px;font-weight:600}
+.android .pcard b{font-weight:500;font-size:16px}
+.pcard .ep{display:block;color:var(--primary);font-size:15px;margin-top:2px}
+.goalcard{margin-top:16px;padding:16px}
+.goalcard .l{font-size:15px;color:var(--t2)}
+.goalcard .v{font-size:22px;font-weight:700;margin:6px 0 8px}
+.android .goalcard .v{font-weight:400}
+.goalcard p{margin:0 0 8px;font-size:15px;line-height:20px;color:var(--t2)}
+.goalcard p.small{font-size:13px}
+.tonal{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 20px;border-radius:12px;background:var(--pc);color:var(--opc);font-weight:600;font-size:16px;margin-top:4px}
+.android .tonal{border-radius:22px;font-size:14px;height:44px}
+
+/* ---------- Sheets, dialogs ---------- */
+.layer{position:absolute;inset:0;z-index:50;pointer-events:none}
+.scrim{position:absolute;inset:0;background:rgba(11,18,32,.32);opacity:0;transition:opacity .25s;pointer-events:auto}
+.layer.open .scrim{opacity:1}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surface);pointer-events:auto;transform:translateY(100%);transition:transform .32s cubic-bezier(.2,.9,.25,1);max-height:88%;overflow-y:auto;scrollbar-width:none;touch-action:pan-y}
+.sheet::-webkit-scrollbar{display:none}
+.layer.open .sheet{transform:translateY(0)}
+.ios .sheet{border-radius:32px 32px 0 0;padding:8px 20px 34px}
+.android .sheet{border-radius:28px 28px 0 0;padding:8px 24px 32px;background:#f7f9fc}
+.grab{display:block;margin:0 auto 6px;width:36px;height:5px;border-radius:3px;background:#c4c9d1;cursor:grab}
+.android .grab{width:32px;height:4px;background:var(--outline);margin:14px auto 10px}
+.grab-zone{padding:6px 0;touch-action:none;cursor:grab}
+.sh-head{display:flex;align-items:center;justify-content:space-between;margin:6px 0 16px}
+.sh-head h2{margin:0;font-size:20px;font-weight:600}
+.android .sh-head h2{font-size:22px;font-weight:400}
+.closeb{width:44px;height:44px;border-radius:50%;background:var(--sv);display:grid;place-items:center}
+.lbl{font-size:15px;color:var(--t2);margin:0 0 8px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{height:44px;padding:0 16px;border-radius:22px;border:1px solid var(--outline);font-size:16px;display:inline-flex;align-items:center;gap:6px}
+.ios .chip[aria-checked="true"]{background:var(--primary);border-color:var(--primary);color:#fff}
+.android .chip{border-radius:8px;height:40px;font-size:14px;font-weight:500;padding:0 14px}
+.android .chip[aria-checked="true"]{background:var(--pc);border-color:var(--pc);color:var(--opc);padding-left:8px}
+.stepper{display:flex;align-items:center;justify-content:space-between;margin:22px 0 6px}
+.round{width:56px;height:56px;border-radius:50%;background:var(--pc);color:var(--opc);display:grid;place-items:center}
+.round:disabled{opacity:.4}
+.amtbox{text-align:center}
+.amt-num{font-size:44px;font-weight:700;line-height:52px;min-width:120px;border-radius:8px}
+.android .amt-num{font-weight:400;font-size:44px}
+.amt-in{font:inherit;font-size:40px;font-weight:700;width:140px;text-align:center;border:0;border-bottom:2px solid var(--primary);background:transparent;color:var(--t1);outline:none;-moz-appearance:textfield}
+.amt-in::-webkit-inner-spin-button,.amt-in::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.amtbox small{display:block;font-size:14px;color:var(--t2)}
+.preview{display:flex;align-items:center;justify-content:center;gap:6px;font-size:15px;color:var(--t2);margin:14px 0 18px}
+.preview svg{color:var(--water)}
+.preview.done{color:var(--success);font-weight:600}
+.presets{display:flex;gap:8px}
+.presets button{flex:1;height:44px;border-radius:12px;background:var(--sv);font-size:17px;font-weight:600;border:2px solid transparent}
+.android .presets button{font-weight:500;font-size:15px}
+.presets button[aria-pressed="true"]{background:var(--pc);border-color:var(--primary);color:var(--opc)}
+.timerow{display:flex;align-items:center;justify-content:space-between;width:100%;height:52px;border-radius:14px;background:var(--sv);padding:0 16px;margin-top:16px;font-size:17px}
+.android .timerow{font-size:16px}
+.timerow .tv{display:flex;align-items:center;gap:4px;color:var(--t2)}
+.timerow input{font:inherit;color:var(--t1);background:#fff;border:1px solid var(--outline);border-radius:8px;padding:4px 8px}
+.primary{display:block;width:100%;height:52px;border-radius:14px;background:var(--primary);color:#fff;font-size:17px;font-weight:600;margin-top:16px}
+.android .primary{border-radius:26px;font-size:16px;font-weight:500;height:52px}
+.danger{display:block;width:100%;height:48px;color:var(--danger);font-weight:600;font-size:17px;margin-top:6px;border-radius:14px}
+.android .danger{font-size:14px;font-weight:500}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:52px;padding:0 16px;font-size:17px;text-align:left}
+.ios .optlist{background:var(--bg);border-radius:14px;overflow:hidden}
+.ios .opt+.opt{border-top:1px solid var(--divider)}
+.ios .opt .ck{color:var(--primary)}
+.helper{font-size:14px;color:var(--t2);line-height:20px;margin:10px 0 0;text-align:center}
+.suggest{display:block;margin:12px auto 0;color:var(--primary);font-weight:600;font-size:15px;padding:10px 12px;min-height:44px;border-radius:10px}
+.daysum{font-size:17px;line-height:24px}
+.daysum .big{font-size:34px;font-weight:700;display:block;margin:4px 0}
+/* Android dialog */
+.dialog{position:absolute;left:24px;right:24px;top:50%;transform:translateY(-50%) scale(.92);opacity:0;transition:all .2s;background:#eef1f6;border-radius:28px;padding:24px 0 12px;pointer-events:auto;max-height:80%;overflow:auto}
+.layer.open .dialog{opacity:1;transform:translateY(-50%) scale(1)}
+.dialog h2{font-size:24px;font-weight:400;margin:0 24px 16px;line-height:32px}
+.dialog .opt{padding:0 24px;font-size:16px;min-height:56px;justify-content:flex-start;gap:16px}
+.radio{width:20px;height:20px;border-radius:50%;border:2px solid var(--t2);flex:none;display:grid;place-items:center}
+.radio.on{border-color:var(--primary)}
+.radio.on::after{content:"";width:10px;height:10px;border-radius:50%;background:var(--primary)}
+.dlg-actions{display:flex;justify-content:flex-end;gap:8px;padding:8px 16px 0}
+.txtbtn{height:40px;padding:0 12px;border-radius:20px;color:var(--primary);font-weight:500;font-size:14px}
+.dialog .stepper{padding:0 24px;margin:4px 0}
+.dialog .helper,.dialog .suggest{padding-left:24px;padding-right:24px}
+
+/* ---------- Toast / snackbar / notification ---------- */
+.toast{position:absolute;z-index:45;left:16px;right:16px;display:flex;align-items:center;gap:12px;transform:translateY(20px);opacity:0;transition:all .25s;pointer-events:none}
+.toast.show{transform:none;opacity:1;pointer-events:auto}
+.ios .toast{bottom:100px;background:rgba(28,30,34,.94);color:#fff;border-radius:18px;padding:12px 12px 12px 18px;font-size:15px;font-weight:500}
+.android .toast{bottom:116px;background:#2e3238;color:#eef1f6;border-radius:4px;padding:6px 8px 6px 16px;font-size:14px;min-height:48px}
+.toast .tt{flex:1}
+.toast button{font-weight:600;padding:8px 12px;border-radius:10px;min-height:40px}
+.ios .toast button{color:#7cc0ff}
+.android .toast button{color:#a8c8ff;font-weight:500}
+.notif{position:absolute;z-index:55;left:10px;right:10px;top:-140px;transition:top .35s cubic-bezier(.2,.9,.25,1);pointer-events:auto}
+.notif.show{top:64px}
+.android .notif.show{top:56px}
+.ios .notif .nb{background:rgba(245,246,248,.96);backdrop-filter:blur(20px);border-radius:24px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+.android .notif .nb{background:#fff;border-radius:22px;padding:14px 16px 8px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.nb .nh{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--t2)}
+.nb .nh .ai{width:22px;height:22px;border-radius:6px;background:var(--primary);color:#fff;display:grid;place-items:center}
+.android .nb .nh .ai{border-radius:50%}
+.nb p{margin:6px 0 0;font-size:15px}
+.nb p b{display:block}
+.nb .na{display:flex;gap:8px;margin-top:10px}
+.nb .na button{flex:1;height:40px;border-radius:12px;background:rgba(0,0,0,.06);font-weight:600;font-size:14px;color:var(--t1)}
+.android .nb .na button{flex:none;background:none;color:var(--primary);padding:0 12px;font-weight:500}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="logo" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5c-.3 0-.6.2-.8.4C9 5.6 5.5 10.2 5.5 14a6.5 6.5 0 0 0 13 0c0-3.8-3.5-8.4-5.7-11.1-.2-.2-.5-.4-.8-.4z"/></svg></div>
+    <div><h1>Daily Drink</h1><p>Interactive demo. Your taps are saved only in this browser.</p></div>
+  </div>
+  <div class="switch-view" role="radiogroup" aria-label="Platform">
+    <button role="radio" data-view="ios">iOS</button>
+    <button role="radio" data-view="android">Android</button>
+    <button role="radio" data-view="both">Side by side</button>
+  </div>
+  <button class="reset" id="reset">Reset demo</button>
+</header>
+<main id="stage" aria-live="off"></main>
+<p class="hint">Try it: tap a Quick add tile, open <b>Add drink</b>, edit or delete a drink, change your goal in Profile, or preview a reminder.<br>
+Built from the Figma frames in <a href="https://www.figma.com/design/UdvBAGlkXwrpdcnKcTpRGa/Workshops-1-5-Month-2026?node-id=3531-21">DD / Screens</a>. iOS follows Apple HIG, Android follows Material 3. Icons are placeholders for SF Symbols and Material Symbols.</p>
+
+<script>
+"use strict";
+/* ================= Icons ================= */
+const P={
+  drop:'<path d="M12 2.5c-.3 0-.6.2-.8.4C9 5.6 5.5 10.2 5.5 14a6.5 6.5 0 0 0 13 0c0-3.8-3.5-8.4-5.7-11.1-.2-.2-.5-.4-.8-.4z"/>',
+  chart:'<rect x="4" y="12" width="4" height="8" rx="1.3"/><rect x="10" y="7" width="4" height="13" rx="1.3"/><rect x="16" y="4" width="4" height="16" rx="1.3"/>',
+  bell:'<path d="M12 2a1.5 1.5 0 0 0-1.5 1.5v.7A6 6 0 0 0 6 10v4.2l-1.6 2.1A1 1 0 0 0 5.2 18h13.6a1 1 0 0 0 .8-1.7L18 14.2V10a6 6 0 0 0-4.5-5.8v-.7A1.5 1.5 0 0 0 12 2zm-2.5 17a2.5 2.5 0 0 0 5 0z"/>',
+  person:'<circle cx="12" cy="7.5" r="4"/><path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/>',
+  glass:'<path d="M5 3h14l-1.6 16.2A2 2 0 0 1 15.4 21H8.6a2 2 0 0 1-2-1.8z"/>',
+  bottle:'<path d="M10 2h4v2.2c0 .5.3 1 .7 1.3A4 4 0 0 1 16.5 9v11a2 2 0 0 1-2 2h-5a2 2 0 0 1-2-2V9a4 4 0 0 1 1.8-3.5c.4-.3.7-.8.7-1.3z"/>',
+  cup:'<path d="M4 7h12v7a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5zm12 2h1.5a3 3 0 0 1 0 6H16v-2h1.5a1 1 0 0 0 0-2H16z"/>',
+  tea:'<path d="M3 8h14v4a6 6 0 0 1-6 6H9a6 6 0 0 1-6-6zm14 1.5h1.2a2.8 2.8 0 0 1 0 5.6H17v-1.8h1.2a1 1 0 0 0 0-2H17zM3 19.5h14V21H3z"/>',
+  juice:'<path d="M6 7h12l-1.4 12.2A2 2 0 0 1 14.6 21H9.4a2 2 0 0 1-2-1.8zM13 1.5l4 1-1.5 3.5h-1.7l.9-2.2-2.2-.6z"/>',
+  milk:'<path d="M8 2h8v3l2 3v12a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2V8l2-3z"/>',
+  flame:'<path d="M12 2c.5 3-2 4.5-3.5 7A6.5 6.5 0 0 0 12 21.5a6.5 6.5 0 0 0 6.5-6.5c0-2.6-1.4-4.6-2.8-6-.3 1.5-1 2.5-2.2 3 .6-3.2-.2-6.6-1.5-10z"/>',
+  pencil:'<path d="M4 17.2V20h2.8l8.3-8.3-2.8-2.8zM17.7 9.1a1 1 0 0 0 0-1.4l-1.4-1.4a1 1 0 0 0-1.4 0l-1.1 1.1 2.8 2.8z"/>',
+};
+const S_={plus:'M12 5v14M5 12h14',minus:'M5 12h14',close:'M6.5 6.5l11 11M17.5 6.5l-11 11',chevR:'M9.5 5.5l6.5 6.5-6.5 6.5',chevL:'M14.5 5.5L8 12l6.5 6.5',check:'M5 12.5l4.5 4.5L19 7.5'};
+const ic=(n,s=24)=>P[n]?`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${P[n]}</svg>`
+  :`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${S_[n]}"/></svg>`;
+const DRINK_IC={Water:'glass',Tea:'tea',Coffee:'cup',Juice:'juice',Milk:'milk',Other:'drop'};
+const TYPES=Object.keys(DRINK_IC);
+
+/* ================= Helpers ================= */
+const pad=n=>String(n).padStart(2,'0');
+const dkey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
+const hm=m=>`${pad(Math.floor(m/60)%24)}:${pad(m%60)}`;
+const WD=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const MO=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const fmtLong=d=>`${WD[d.getDay()]}, ${d.getDate()} ${MO[d.getMonth()]}`;
+const fmtShort=d=>`${WD[d.getDay()]}, ${d.getDate()} ${MO[d.getMonth()].slice(0,3)}`;
+const num=n=>Math.round(n).toLocaleString('en-US');
+const rand=i=>{const x=Math.sin(i*9301+49297)*233280;return x-Math.floor(x)};
+
+/* ================= Store ================= */
+const KEY='daily-drink-demo-v1';
+function seed(){
+  const now=new Date(),days={};
+  // Last 6 days match the Figma History frame: T met, F under, S S M T met -> 4-day streak.
+  const recent=[2400,2050,2020,2300,1580,2120];
+  for(let i=1;i<=430;i++){
+    const d=addDays(now,-i);let v;
+    const goal=i>75?1800:2000;
+    if(i<=6)v=recent[i-1];
+    else if(i===7)v=1650;
+    else{const r=rand(i);v=r<0.2?goal-150-Math.round(rand(i*3)*700):goal+Math.round(rand(i*7)*520);v=Math.round(v/10)*10}
+    days[dkey(d)]={goal,total:v};
+  }
+  return{date:dkey(now),goal:2000,units:'ml',days,
+    logs:[{id:1,type:'Water',ml:250,t:490},{id:2,type:'Coffee',ml:200,t:645},{id:3,type:'Water',ml:500,t:785},{id:4,type:'Water',ml:350,t:920}],
+    rem:{on:true,smart:true,start:480,end:1320,every:90,sound:'Droplet',msg:'Time for a glass of water'},
+    prof:{name:'Alex Kim',weight:68,activity:'Moderate',sex:'Not set',health:true}};
+}
+const Store={
+  s:null,subs:new Set(),
+  load(){
+    try{this.s=JSON.parse(localStorage.getItem(KEY))}catch(e){this.s=null}
+    if(!this.s||this.s.date!==dkey(new Date()))this.s=seed();
+  },
+  save(){try{localStorage.setItem(KEY,JSON.stringify(this.s))}catch(e){}},
+  set(fn){fn(this.s);this.save();this.subs.forEach(f=>f())},
+  reset(){this.s=seed();this.save();this.subs.forEach(f=>f())}
+};
+const st=()=>Store.s;
+
+/* ================= Units ================= */
+const OZ=29.5735;
+const U={
+  get oz(){return st().units==='oz'},
+  name(){return this.oz?'fl oz':'ml'},
+  v(ml){if(!this.oz)return num(ml);const o=ml/OZ;return o>=20?num(o):(Math.round(o*10)/10).toLocaleString('en-US')},
+  f(ml){return `${this.v(ml)} ${this.name()}`},
+  presets(){return this.oz?[4,6,8,12,16].map(o=>Math.round(o*OZ)):[150,200,250,330,500]},
+  step(){return this.oz?OZ:50},
+  fromInput(x){return this.oz?x*OZ:x},
+  quick(){return[{k:'glass',l:'Glass',ml:this.oz?Math.round(8*OZ):250},{k:'bottle',l:'Bottle',ml:this.oz?Math.round(16*OZ):500},{k:'cup',l:'Cup',ml:this.oz?Math.round(6*OZ):200,type:'Coffee'}]}
+};
+
+/* ================= Derived data ================= */
+const total=()=>st().logs.reduce((a,l)=>a+l.ml,0);
+function rec(d){const k=dkey(d);if(k===st().date)return{goal:st().goal,total:total(),today:true};return st().days[k]||null}
+const met=r=>r&&r.total>=r.goal;
+function streak(){let n=met(rec(new Date()))?1:0;const d=new Date();for(let i=1;i<600;i++){if(met(rec(addDays(d,-i))))n++;else break}return n}
+function best(){let b=0,c=0;const d=new Date();for(let i=430;i>=0;i--){if(met(rec(addDays(d,-i)))){c++;b=Math.max(b,c)}else c=0}return b}
+function suggested(){const p=st().prof;const add={Low:-250,Moderate:0,High:500}[p.activity]||0;return Math.round((p.weight*29.5+add)/50)*50}
+function upcoming(){
+  const r=st().rem,now=nowMin(),logs=st().logs;
+  if(!r.on)return{list:[],note:'Reminders are off. Turn them on to get a nudge during the day.'};
+  if(total()>=st().goal)return{list:[],note:"You've reached today's goal, so reminders are done for today."};
+  const last=logs.length?Math.max(...logs.map(l=>l.t)):null;
+  let t=(r.smart&&last!=null)?last+r.every:r.start;
+  while(t<=now)t+=r.every;
+  if(t<r.start)t=r.start;
+  const list=[];while(t<=r.end&&list.length<4){list.push(t);t+=r.every}
+  if(!list.length)return{list,note:`No more reminders today. They start again at ${hm(r.start)} tomorrow.`};
+  return{list,note:`Next reminder at ${hm(list[0])}. `+(r.smart?'Times update after each drink.':'Times follow a fixed schedule.')};
+}
+
+/* ================= App instance ================= */
+class App{
+  constructor(platform,mount){
+    this.p=platform;this.ios=platform==='ios';
+    this.ui={tab:'today',range:'week',off:0,sel:null};
+    this.scroll={};this.sheet=null;
+    const wrap=document.createElement('div');wrap.className='dev-wrap';
+    wrap.innerHTML=`<div class="frame ${platform}"><div class="app" role="application" aria-label="Daily Drink, ${this.ios?'iOS':'Android'} version">
+      <div class="status" aria-hidden="true"></div>
+      <div class="scroller"></div>
+      ${this.ios?'':`<button class="fab-and" data-a="add" aria-label="Add drink">${ic('plus')}<span>Add drink</span></button>`}
+      <nav class="tabs" role="tablist" aria-label="Main"></nav>
+      <div class="homebar"></div>
+      <div class="toast" role="status" aria-live="polite"></div>
+      <div class="notif" aria-live="polite"></div>
+      <div class="layer"></div>
+    </div>${this.ios?'<div class="island"></div>':'<div class="punch"></div>'}</div>
+    <div class="dev-cap">${this.ios?'iOS · Apple HIG':'Android · Material 3'}</div>`;
+    mount.appendChild(wrap);
+    this.wrap=wrap;this.root=wrap.querySelector('.app');this.frame=wrap.querySelector('.frame');
+    this.sc=this.root.querySelector('.scroller');this.tabsEl=this.root.querySelector('.tabs');
+    this.layer=this.root.querySelector('.layer');this.toastEl=this.root.querySelector('.toast');
+    this.notifEl=this.root.querySelector('.notif');this.fab=this.root.querySelector('.fab-and');
+    this.root.addEventListener('click',e=>this.onClick(e));
+    this.root.addEventListener('keydown',e=>this.onKey(e));
+    this.sc.addEventListener('scroll',()=>{if(this.fab)this.fab.classList.toggle('small',this.sc.scrollTop>40)},{passive:true});
+    this.onStore=()=>{this.render();if(this.sheet)this.renderSheet()};
+    Store.subs.add(this.onStore);
+    this.render();
+  }
+  destroy(){Store.subs.delete(this.onStore);this.wrap.remove()}
+
+  /* ---------- top-level render ---------- */
+  render(){
+    const d=new Date();
+    this.root.querySelector('.status').innerHTML=`<span>${hm(nowMin())}</span><span class="sicons">${this.statusIcons()}</span>`;
+    const tabs=[['today','Today','drop'],['history','History','chart'],['reminders','Reminders','bell'],['profile','Profile','person']];
+    this.tabsEl.innerHTML=tabs.map(([k,l,i])=>`<button class="tab" role="tab" data-a="tab" data-v="${k}" aria-selected="${this.ui.tab===k}">${this.ios?ic(i,24):`<span class="ind">${ic(i,24)}</span>`}<span>${l}</span></button>`).join('');
+    const html={today:()=>this.today(d),history:()=>this.history(),reminders:()=>this.reminders(),profile:()=>this.profile()}[this.ui.tab]();
+    const keep=this.sc.scrollTop;
+    const same=this.sc.dataset.tab===this.ui.tab;
+    this.sc.innerHTML=`<div class="screen${same?'':' anim'}">${html}</div>`;
+    if(!same){this.sc.querySelector('.screen').style.animation='fade .18s ease-out'}else{this.sc.querySelector('.screen').style.animation='none'}
+    this.sc.dataset.tab=this.ui.tab;
+    this.sc.scrollTop=same?keep:(this.scroll[this.ui.tab]||0);
+    if(this.fab){this.fab.hidden=this.ui.tab!=='today';this.fab.classList.toggle('small',this.sc.scrollTop>40)}
+  }
+  statusIcons(){
+    return `<svg width="18" height="12" viewBox="0 0 18 12" fill="currentColor"><rect x="0" y="8" width="3" height="4" rx="1"/><rect x="5" y="5.5" width="3" height="6.5" rx="1"/><rect x="10" y="3" width="3" height="9" rx="1"/><rect x="15" y="0" width="3" height="12" rx="1"/></svg>
+    <svg width="16" height="12" viewBox="0 0 16 12" fill="currentColor"><path d="M8 2.2c2.4 0 4.6.9 6.3 2.4l1.2-1.3A11 11 0 0 0 8 .4 11 11 0 0 0 .5 3.3l1.2 1.3A9.3 9.3 0 0 1 8 2.2zm0 3.6c1.4 0 2.7.5 3.7 1.4l1.2-1.3A7.3 7.3 0 0 0 8 4a7.3 7.3 0 0 0-4.9 1.9l1.2 1.3c1-.9 2.3-1.4 3.7-1.4zM8 9.3l2-2.1a3 3 0 0 0-4 0z"/></svg>
+    <svg width="27" height="13" viewBox="0 0 27 13"><rect x=".5" y=".5" width="23" height="12" rx="3.5" fill="none" stroke="currentColor" opacity=".4"/><rect x="2" y="2" width="18" height="9" rx="2" fill="currentColor"/><rect x="25" y="4.5" width="1.5" height="4" rx=".7" fill="currentColor" opacity=".4"/></svg>`;
+  }
+
+  /* ---------- Today ---------- */
+  today(d){
+    const s=st(),tot=total(),g=s.goal,pct=Math.round(tot/g*100);
+    const remain=Math.max(0,g-tot);
+    const span=s.rem.end-s.rem.start,el=Math.min(Math.max(nowMin()-s.rem.start,0),span);
+    const expected=g*el/span;
+    let msg;
+    if(tot===0)msg='A fresh start. Your first glass counts.';
+    else if(tot>=g)msg='Goal reached. Nice work today.';
+    else if(tot>=expected-150)msg=`${U.f(remain)} to go. You're right on pace.`;
+    else msg=`${U.f(remain)} to go. A glass now keeps you on track.`;
+    const sk=streak();
+    const C=2*Math.PI*80,off=C*(1-Math.min(tot/g,1));
+    const week=[];for(let i=6;i>=0;i--){const day=addDays(d,-i),r=rec(day);const m=met(r),cur=i===0;
+      week.push(`<div class="wd${cur?' today':''}" aria-label="${WD[day.getDay()]}${cur?', today':''}, ${m?'goal met':cur?'in progress':'under goal'}"><span aria-hidden="true">${WD[day.getDay()][0]}</span><span class="dot ${m?'met':''} ${cur?'cur':m?'':'miss'}" aria-hidden="true">${m?ic('check',18):day.getDate()}</span></div>`)}
+    const logs=[...s.logs].sort((a,b)=>b.t-a.t);
+    return `
+    <div class="t-head"><div><p class="date">${fmtLong(d)}</p><h1 class="h-large">Today</h1></div>
+      ${this.ios?`<button class="fab-ios" data-a="add" aria-label="Add drink">${ic('plus',26)}</button>`:''}</div>
+    <div class="card week" role="group" aria-label="Last 7 days">${week.join('')}</div>
+    <div class="card ringcard">
+      <div class="ring" role="img" aria-label="${U.f(tot)} of ${U.f(g)}, ${pct} percent">
+        <svg width="180" height="180" viewBox="0 0 180 180" aria-hidden="true"><circle cx="90" cy="90" r="80" fill="none" stroke="var(--track)" stroke-width="16"/>
+        <circle cx="90" cy="90" r="80" fill="none" stroke="${tot>=g?'var(--success)':'var(--water)'}" stroke-width="16" stroke-linecap="${tot>0?'round':'butt'}" stroke-dasharray="${C}" stroke-dashoffset="${off}" transform="rotate(-90 90 90)"/></svg>
+        <div class="in" aria-hidden="true"><span class="big">${U.v(tot)}</span><span class="of">of ${U.f(g)}</span><span class="pct">${tot>=g?'✓ ':''}${pct}%</span></div>
+      </div>
+      <p class="msg">${msg}</p>
+      ${sk>0?`<span class="chip-s">${ic('flame',16)}${sk}-day streak</span>`:''}
+    </div>
+    <div class="sec-row"><h2>Quick add</h2></div>
+    <div class="quick">${U.quick().map(q=>`<button class="qa" data-a="quick" data-ml="${q.ml}" data-type="${q.type||'Water'}" aria-label="Add ${U.f(q.ml)}, ${q.l}"><span class="ic">${ic(q.k,22)}</span><b>${U.f(q.ml)}</b><small>${q.l}</small></button>`).join('')}
+      <button class="qa" data-a="add" aria-label="Add a custom amount"><span class="ic">${ic('plus',22)}</span><b>Any</b><small>Custom</small></button></div>
+    <div class="sec-row"><h2>Today's drinks</h2><span>${logs.length} ${logs.length===1?'drink':'drinks'}</span></div>
+    <div class="list">${logs.length?logs.map(l=>`<button class="row drink" data-a="edit" data-id="${l.id}" aria-label="${l.type}, ${U.f(l.ml)} at ${hm(l.t)}. Edit">
+      <span class="ic">${ic(DRINK_IC[l.type],20)}</span><span class="grow">${l.type}<span class="sub">${hm(l.t)}</span></span><span class="amt">${U.f(l.ml)}</span></button>`).join('')
+      :`<p class="empty">No drinks yet today. Tap a Quick add tile to log one.</p>`}</div>
+    ${logs.length?`<p class="foot">Tap a drink to change or delete it.</p>`:''}`;
+  }
+
+  /* ---------- History ---------- */
+  rangeData(){
+    const now=new Date(),{range,off}=this.ui,g=st().goal;
+    if(range==='week'){
+      const end=addDays(now,-7*off),items=[];
+      for(let i=6;i>=0;i--){const d=addDays(end,-i);const r=rec(d);items.push({d,r,label:WD[d.getDay()][0],cur:dkey(d)===st().date,name:fmtShort(d),today:dkey(d)===st().date})}
+      const s=items[0].d,e=items[6].d;
+      const sub=s.getMonth()===e.getMonth()?`${s.getDate()}–${e.getDate()} ${MO[e.getMonth()]}`:`${s.getDate()} ${MO[s.getMonth()].slice(0,3)} – ${e.getDate()} ${MO[e.getMonth()].slice(0,3)}`;
+      return{items,title:off===0?'This week':off===1?'Last week':`${off} weeks ago`,sub,canPrev:off<60,gap:10};
+    }
+    if(range==='month'){
+      const m=new Date(now.getFullYear(),now.getMonth()-off,1),items=[];
+      const dim=new Date(m.getFullYear(),m.getMonth()+1,0).getDate();
+      for(let i=1;i<=dim;i++){const d=new Date(m.getFullYear(),m.getMonth(),i);const fut=d>now;const r=fut?null:rec(d);
+        items.push({d,r,label:(i===1||i%7===0)?String(i):'',cur:dkey(d)===st().date,name:fmtShort(d),today:dkey(d)===st().date})}
+      return{items,title:off===0?'This month':MO[m.getMonth()],sub:`${MO[m.getMonth()]} ${m.getFullYear()}`,canPrev:off<13,gap:3};
+    }
+    const y=now.getFullYear()-off,items=[];
+    for(let mo=0;mo<12;mo++){
+      const dim=new Date(y,mo+1,0).getDate();let sum=0,n=0,ok=0,gs=0;
+      for(let i=1;i<=dim;i++){const d=new Date(y,mo,i);if(d>now)break;const r=rec(d);if(r){sum+=r.total;gs+=r.goal;n++;if(met(r))ok++}}
+      items.push({month:mo,r:n?{total:sum/n,goal:gs/n}:null,n,ok,label:MO[mo][0],cur:off===0&&mo===now.getMonth(),name:`${MO[mo]} ${y}`});
+    }
+    return{items,title:off===0?'This year':String(y),sub:String(y),canPrev:off<1,gap:6};
+  }
+  history(){
+    const R=this.rangeData(),g=st().goal,{range}=this.ui;
+    const withData=R.items.filter(i=>i.r);
+    const avg=withData.length?withData.reduce((a,i)=>a+i.r.total,0)/withData.length:0;
+    const max=Math.max(g*1.25,...withData.map(i=>i.r.total));
+    const H=150;
+    const sel=this.ui.sel!=null?R.items[this.ui.sel]:null;
+    const bars=R.items.map((it,i)=>{
+      const h=it.r?Math.max(4,it.r.total/max*H):0;
+      const cls=!it.r?'none':met(it.r)?'':'under';
+      const lab=it.r?`${it.name}: ${U.f(it.r.total)}, ${met(it.r)?'goal met':'under goal'}`:`${it.name}: no data`;
+      return `<button class="barb" data-a="bar" data-i="${i}" aria-pressed="${this.ui.sel===i}" aria-label="${lab}" ${it.r?'':'disabled'}><span class="bar ${cls}" style="height:${h}px"></span></button>`}).join('');
+    let goalDays,ofDays;
+    if(range==='year'){goalDays=R.items.reduce((a,i)=>a+i.ok,0);ofDays=R.items.reduce((a,i)=>a+i.n,0)}
+    else{goalDays=withData.filter(i=>met(i.r)).length;ofDays=withData.length}
+    const head=sel&&sel.r?`<p class="avg-l">${sel.name}${range==='year'?' · daily average':''}</p><p class="avg-v">${U.f(sel.r.total)} <span class="badge ${met(sel.r)?'ok':''}" style="vertical-align:4px">${met(sel.r)?'Goal met':Math.round(sel.r.total/sel.r.goal*100)+'%'}</span></p>`
+      :`<p class="avg-l">Daily average</p><p class="avg-v">${U.f(avg)}</p>`;
+    let rows;
+    if(range==='year'){
+      rows=R.items.filter(i=>i.r).reverse().map(i=>`<button class="row" data-a="month" data-m="${i.month}"><span class="grow">${MO[i.month]}<span class="sub">Average ${U.f(i.r.total)}</span></span><span class="badge ${i.ok===i.n?'ok':''}">${i.ok} of ${i.n} days</span><span class="chev">${ic('chevR',20)}</span></button>`).join('');
+    }else{
+      rows=R.items.filter(i=>i.r).reverse().map(i=>`<button class="row" data-a="day" data-k="${dkey(i.d)}"><span class="grow">${i.today?'Today':i.name}<span class="sub">${U.f(i.r.total)}</span></span><span class="badge ${met(i.r)?'ok':''}">${met(i.r)?'Goal met':Math.round(i.r.total/i.r.goal*100)+'%'}</span><span class="chev">${ic('chevR',20)}</span></button>`).join('');
+    }
+    const seg=['week','month','year'].map(k=>`<button role="radio" aria-checked="${range===k}" data-a="range" data-v="${k}">${!this.ios&&range===k?ic('check',18):''}${k[0].toUpperCase()+k.slice(1)}</button>`).join('');
+    return `<h1 class="h-large">History</h1>
+    <div class="seg" role="radiogroup" aria-label="Time range">${seg}</div>
+    <div class="card chart-card">
+      <div class="cnav"><button class="navbtn" data-a="prev" aria-label="Previous ${range}" ${R.canPrev?'':'disabled'}>${ic('chevL',22)}</button>
+        <div class="t" aria-live="polite"><b>${R.title}</b><span>${R.sub}</span></div>
+        <button class="navbtn" data-a="next" aria-label="Next ${range}" ${this.ui.off>0?'':'disabled'}>${ic('chevR',22)}</button></div>
+      ${head}
+      <div class="chart" style="--gap:${R.gap}px"><div class="goal-line" style="bottom:${g/max*H}px"></div>${bars}</div>
+      <div class="xl" style="--gap:${R.gap}px" aria-hidden="true">${R.items.map(i=>`<span class="${i.cur?'cur':''}">${i.label}</span>`).join('')}</div>
+      <div class="legend"><span><i style="background:var(--water)"></i>Goal met</span><span><i style="background:var(--outline)"></i>Under goal</span><span><i class="dash"></i>Goal ${U.f(g)}</span></div>
+    </div>
+    <div class="stats">
+      <div class="card stat"><b>${goalDays} of ${ofDays}</b><span>Goal days</span></div>
+      <div class="card stat"><b>${streak()} ${streak()===1?'day':'days'}</b><span>Streak</span></div>
+      <div class="card stat"><b>${best()} days</b><span>Best streak</span></div>
+    </div>
+    ${this.ios?`<h2 class="sec">${range==='year'?'Months':'Days'}</h2>`:`<h2 class="sec">${range==='year'?'Months':'Days'}</h2>`}
+    <div class="list">${rows||'<p class="empty">No data for this period.</p>'}</div>`;
+  }
+
+  /* ---------- Reminders ---------- */
+  reminders(){
+    const r=st().rem,up=upcoming(),dis=r.on?'':' aria-disabled="true"';
+    return `<h1 class="h-large">Reminders</h1>
+    <div class="list">
+      ${this.swRow('rem.on','Reminders','',r.on)}
+      ${this.swRow('rem.smart','Smart timing','Skip one if you drank in the last 45 min',r.smart,!r.on)}
+    </div>
+    <p class="foot">Reminders stop for the day once you reach your goal.</p>
+    <h2 class="sec">Schedule</h2>
+    <div class="list">
+      ${this.navRow('pick','start','Start',hm(r.start),'',dis)}
+      ${this.navRow('pick','end','End',hm(r.end),'',dis)}
+      ${this.navRow('pick','every','Repeat',`Every ${r.every} min`,'',dis)}
+      ${this.navRow('pick','sound','Sound',r.sound,'',dis)}
+      ${this.navRow('pick','msg','Message','',`“${r.msg}”`,dis)}
+    </div>
+    <h2 class="sec">Coming up today</h2>
+    <div class="card">${up.list.length?`<div class="times">${up.list.map((t,i)=>`<span class="tchip ${i===0?'next':''}">${i===0?ic('bell',14):''}${hm(t)}</span>`).join('')}</div>`:`<p class="empty" style="text-align:left">${up.note}</p>`}</div>
+    ${up.list.length?`<p class="foot">${up.note}</p>`:''}
+    <button class="linkbtn" data-a="notify">Preview a reminder</button>`;
+  }
+  swRow(key,label,sub,on,disabled){
+    return `<div class="row sw-row" data-a="toggle" data-k="${key}"${disabled?' aria-disabled="true"':''}><span class="grow" id="l-${this.p}-${key}">${label}${sub?`<span class="sub">${sub}</span>`:''}</span>
+      <button class="sw" role="switch" aria-checked="${on}" aria-labelledby="l-${this.p}-${key}" data-a="toggle" data-k="${key}" ${disabled?'disabled':''}></button></div>`;
+  }
+  navRow(a,k,label,val,sub,extra=''){
+    return `<button class="row" data-a="${a}" data-k="${k}"${extra}><span class="grow">${label}${sub?`<span class="sub">${sub}</span>`:''}</span>${val?`<span class="val">${val}</span>`:''}<span class="chev">${ic('chevR',20)}</span></button>`;
+  }
+
+  /* ---------- Profile ---------- */
+  profile(){
+    const s=st(),p=s.prof;
+    return `<h1 class="h-large">Profile</h1>
+    <button class="card pcard" data-a="soon" data-v="Editing your name and photo"><span class="avatar">AK</span><span class="grow" style="flex:1"><b>${p.name}</b><span class="ep">Edit profile</span></span><span class="chev">${ic('chevR',20)}</span></button>
+    <div class="card goalcard"><div class="l">Daily goal</div><div class="v">${U.f(s.goal)}</div>
+      <p>${s.goal===suggested()?'Suggested from your weight and activity.':`Your own goal. We suggest ${U.f(suggested())}.`} You can change it any time.</p>
+      <p class="small">Changing your goal doesn't change past days.</p>
+      <button class="tonal" data-a="goal">${ic('pencil',18)}Edit goal</button></div>
+    <h2 class="sec">${this.ios?'About you':'About you'}</h2>
+    <div class="list">
+      ${this.navRow('pick','weight','Weight',`${p.weight} kg`)}
+      ${this.navRow('pick','activity','Activity',p.activity)}
+      ${this.navRow('pick','sex','Sex',p.sex,'Optional. Only used to suggest a goal.')}
+    </div>
+    <h2 class="sec">Settings</h2>
+    <div class="list">
+      ${this.navRow('pick','units','Units',U.name())}
+      ${this.swRow('prof.health',this.ios?'Apple Health':'Health Connect','Share water intake',p.health)}
+    </div>
+    <p class="foot">Demo build. Data stays on this device.</p>`;
+  }
+
+  /* ---------- Events ---------- */
+  onClick(e){
+    const el=e.target.closest('[data-a]');if(!el||!this.root.contains(el))return;
+    if(el.getAttribute('aria-disabled')==='true'&&el.dataset.a!=='pick')return;
+    const a=el.dataset.a;
+    if(el.classList.contains('sw-row')&&e.target.closest('.sw'))return; // inner switch handles itself
+    switch(a){
+      case 'tab':this.scroll[this.ui.tab]=this.sc.scrollTop;this.ui.tab=el.dataset.v;this.ui.sel=null;this.render();break;
+      case 'add':this.openDrink();break;
+      case 'quick':{const ml=+el.dataset.ml,type=el.dataset.type;this.logDrink({type,ml,t:nowMin()});break}
+      case 'edit':{const l=st().logs.find(x=>x.id==el.dataset.id);if(l)this.openDrink(l);break}
+      case 'range':this.ui.range=el.dataset.v;this.ui.off=0;this.ui.sel=null;this.render();break;
+      case 'prev':this.ui.off++;this.ui.sel=null;this.render();break;
+      case 'next':this.ui.off=Math.max(0,this.ui.off-1);this.ui.sel=null;this.render();break;
+      case 'bar':{const i=+el.dataset.i;this.ui.sel=this.ui.sel===i?null:i;this.render();break}
+      case 'month':{const now=new Date();const y=now.getFullYear()-this.ui.off;this.ui.range='month';this.ui.off=(now.getFullYear()-y)*12+now.getMonth()-(+el.dataset.m);this.ui.sel=null;this.sc.scrollTop=0;this.render();break}
+      case 'day':{const k=el.dataset.k;if(k===st().date){this.ui.tab='today';this.render()}else this.openDay(k);break}
+      case 'toggle':{const [o,f]=el.dataset.k.split('.');if(o==='rem'&&f==='smart'&&!st().rem.on)return;Store.set(s=>{s[o][f]=!s[o][f]});
+        const lbl={on:'Reminders',smart:'Smart timing',health:this.ios?'Apple Health':'Health Connect'}[f];this.announce(`${lbl} ${st()[o][f]?'on':'off'}`);break}
+      case 'pick':this.openPick(el.dataset.k);break;
+      case 'goal':this.openGoal();break;
+      case 'notify':this.showNotif();break;
+      case 'soon':this.toast(`${el.dataset.v} isn't part of this demo.`);break;
+    }
+  }
+  onKey(e){if(e.key==='Escape'&&this.sheet){e.stopPropagation();this.closeSheet()}}
+  announce(t){this.toast(t,null,1600)}
+
+  logDrink(l,silent){
+    const before=total(),id=Date.now()+Math.random();
+    Store.set(s=>{s.logs.push({id,type:l.type,ml:Math.round(l.ml),t:l.t})});
+    const crossed=before<st().goal&&total()>=st().goal;
+    if(silent)return;
+    this.toast(crossed?`Goal reached. Nice work!`:`Added ${U.f(l.ml)} of ${l.type.toLowerCase()}`,()=>Store.set(s=>{s.logs=s.logs.filter(x=>x.id!==id)}));
+  }
+
+  /* ---------- Toast & notification ---------- */
+  toast(text,undo,ms=4000){
+    clearTimeout(this.tt);
+    this.toastEl.innerHTML=`<span class="tt">${text}</span>${undo?'<button type="button">Undo</button>':''}`;
+    this.toastEl.classList.add('show');
+    if(undo)this.toastEl.querySelector('button').onclick=()=>{undo();this.hideToast();this.announce('Undone')};
+    this.tt=setTimeout(()=>this.hideToast(),ms);
+  }
+  hideToast(){this.toastEl.classList.remove('show')}
+  showNotif(){
+    const r=st().rem,ml=U.presets()[2];
+    clearTimeout(this.nt);
+    this.notifEl.innerHTML=`<div class="nb" role="alert"><div class="nh"><span class="ai">${ic('drop',14)}</span>Daily Drink · now</div>
+      <p><b>${this.ios?'Daily Drink':'Time to drink'}</b>${r.msg}. You're at ${U.f(total())} of ${U.f(st().goal)}.</p>
+      <div class="na"><button data-n="log">Log ${U.f(ml)}</button><button data-n="snooze">Snooze 30 min</button></div></div>`;
+    this.notifEl.classList.add('show');
+    this.notifEl.querySelector('[data-n=log]').onclick=()=>{this.hideNotif();this.logDrink({type:'Water',ml,t:nowMin()})};
+    this.notifEl.querySelector('[data-n=snooze]').onclick=()=>{this.hideNotif();this.toast('Snoozed for 30 minutes')};
+    this.nt=setTimeout(()=>this.hideNotif(),7000);
+  }
+  hideNotif(){this.notifEl.classList.remove('show')}
+
+  /* ---------- Sheets ---------- */
+  openSheet(kind,data,asDialog){
+    this.lastFocus=document.activeElement;
+    this.sheet={kind,data,dialog:asDialog&&!this.ios};
+    this.layer.innerHTML=`<div class="scrim" data-x="1"></div><div class="${this.sheet.dialog?'dialog':'sheet'}" role="dialog" aria-modal="true" aria-labelledby="sh-${this.p}" tabindex="-1"></div>`;
+    this.panel=this.layer.lastElementChild;
+    this.layer.querySelector('.scrim').onclick=()=>this.closeSheet();
+    this.panel.addEventListener('click',e=>this.onSheetClick(e));
+    this.panel.addEventListener('input',e=>this.onSheetInput(e));
+    this.panel.addEventListener('change',e=>this.onSheetChange(e));
+    this.renderSheet();
+    requestAnimationFrame(()=>requestAnimationFrame(()=>{this.layer.classList.add('open');this.panel.focus({preventScroll:true})}));
+    if(!this.sheet.dialog)this.enableDrag();
+  }
+  closeSheet(){
+    if(!this.sheet)return;
+    this.sheet=null;this.layer.classList.remove('open');
+    if(this.panel)this.panel.style.transform='';
+    setTimeout(()=>{if(!this.sheet){this.layer.innerHTML=''}},320);
+    if(this.lastFocus&&this.root.contains(this.lastFocus))this.lastFocus.focus({preventScroll:true});
+  }
+  enableDrag(){
+    const p=this.panel;let y0=null,dy=0;
+    p.addEventListener('pointerdown',e=>{if(!e.target.closest('.grab-zone'))return;y0=e.clientY;dy=0;p.style.transition='none';p.setPointerCapture(e.pointerId)});
+    p.addEventListener('pointermove',e=>{if(y0==null)return;const z=parseFloat(getComputedStyle(this.frame.closest('.dev-wrap')).zoom)||1;dy=Math.max(0,(e.clientY-y0)/z);p.style.transform=`translateY(${dy}px)`});
+    const end=()=>{if(y0==null)return;y0=null;p.style.transition='';if(dy>110)this.closeSheet();else p.style.transform=''};
+    p.addEventListener('pointerup',end);p.addEventListener('pointercancel',end);
+  }
+  head(title,close=true){
+    return `${this.sheet.dialog?'':'<div class="grab-zone"><span class="grab" aria-hidden="true"></span></div>'}
+    ${this.sheet.dialog?`<h2 id="sh-${this.p}">${title}</h2>`:`<div class="sh-head"><h2 id="sh-${this.p}">${title}</h2>${close?`<button class="closeb" data-s="close" aria-label="Close">${ic('close',20)}</button>`:''}</div>`}`;
+  }
+  renderSheet(){
+    const {kind,data}=this.sheet;
+    const html={drink:()=>this.drinkSheet(data),pick:()=>this.pickSheet(data),goal:()=>this.stepSheet(data),day:()=>this.daySheet(data)}[kind]();
+    this.panel.innerHTML=html;
+  }
+  /* Add / edit drink */
+  openDrink(log){
+    this.openSheet('drink',log?{mode:'edit',id:log.id,type:log.type,ml:log.ml,t:log.t,orig:log.ml,typing:false,timeEdit:false}
+      :{mode:'add',type:'Water',ml:U.presets()[2],t:null,typing:false,timeEdit:false});
+  }
+  drinkSheet(d){
+    const g=st().goal,newTot=total()-(d.mode==='edit'?d.orig:0)+d.ml;
+    const tm=d.t==null?`Now, ${hm(nowMin())}`:hm(d.t);
+    return `${this.head(d.mode==='edit'?'Edit drink':'Add drink')}
+    <p class="lbl" id="dl-${this.p}">Drink</p>
+    <div class="chips" role="radiogroup" aria-labelledby="dl-${this.p}">${TYPES.map(t=>`<button class="chip" role="radio" aria-checked="${d.type===t}" data-s="type" data-v="${t}">${!this.ios&&d.type===t?ic('check',18):''}${t}</button>`).join('')}</div>
+    <div class="stepper">
+      <button class="round" data-s="dec" aria-label="Decrease amount" ${d.ml<=U.step()+1?'disabled':''}>${ic('minus',26)}</button>
+      <div class="amtbox">${d.typing?`<input class="amt-in" type="number" inputmode="decimal" min="1" max="${U.oz?68:2000}" value="${U.oz?Math.round(d.ml/OZ*10)/10:d.ml}" aria-label="Amount in ${U.name()}">`
+        :`<button class="amt-num" data-s="typing" aria-label="${U.f(d.ml)}. Tap to type an amount">${U.v(d.ml)}</button>`}<small>${U.name()} · tap to type</small></div>
+      <button class="round" data-s="inc" aria-label="Increase amount" ${d.ml>=2000?'disabled':''}>${ic('plus',26)}</button>
+    </div>
+    <p class="preview ${newTot>=g?'done':''}" aria-live="polite">${ic('drop',16)}<span class="pv">${newTot>=g?`Goal reached: ${U.f(newTot)} of ${U.f(g)}`:`New total ${U.f(newTot)} of ${U.f(g)}`}</span></p>
+    <div class="presets" role="group" aria-label="Common amounts">${U.presets().map(p=>`<button data-s="preset" data-v="${p}" aria-pressed="${Math.abs(p-d.ml)<1}">${U.v(p)}</button>`).join('')}</div>
+    ${d.timeEdit?`<label class="timerow"><span>Time</span><input type="time" value="${d.t==null?hm(nowMin()):hm(d.t)}" data-s="time-in"></label>`
+      :`<button class="timerow" data-s="time"><span>Time</span><span class="tv">${tm}${ic('chevR',18)}</span></button>`}
+    <button class="primary" data-s="save">${d.mode==='edit'?'Save changes':`Add ${U.f(d.ml)}`}</button>
+    ${d.mode==='edit'?'<button class="danger" data-s="delete">Delete drink</button>':''}`;
+  }
+  onSheetClick(e){
+    const el=e.target.closest('[data-s]');if(!el)return;
+    const d=this.sheet.data,a=el.dataset.s;
+    const clamp=v=>Math.min(2000,Math.max(10,Math.round(v)));
+    switch(a){
+      case 'close':this.closeSheet();return;
+      case 'type':d.type=el.dataset.v;break;
+      case 'dec':d.ml=clamp(d.ml-U.step());break;
+      case 'inc':d.ml=clamp(d.ml+U.step());break;
+      case 'preset':d.ml=+el.dataset.v;d.typing=false;break;
+      case 'typing':d.typing=true;this.renderSheet();const i=this.panel.querySelector('.amt-in');i.focus();i.select();return;
+      case 'time':d.timeEdit=true;this.renderSheet();{const t=this.panel.querySelector('[data-s=time-in]');t.focus();try{t.showPicker()}catch(_){}}return;
+      case 'save':{
+        if(d.mode==='add'){this.closeSheet();this.logDrink({type:d.type,ml:d.ml,t:d.t==null?nowMin():d.t})}
+        else{const old=st().logs.find(x=>x.id===d.id);const prev={...old};this.closeSheet();
+          Store.set(s=>{const l=s.logs.find(x=>x.id===d.id);if(l){l.type=d.type;l.ml=d.ml;if(d.t!=null)l.t=d.t}});
+          this.toast('Drink updated',()=>Store.set(s=>{const l=s.logs.find(x=>x.id===d.id);if(l)Object.assign(l,prev)}))}
+        return}
+      case 'delete':{const old=st().logs.find(x=>x.id===d.id);this.closeSheet();Store.set(s=>{s.logs=s.logs.filter(x=>x.id!==d.id)});
+        this.toast(`${old.type} deleted`,()=>Store.set(s=>{s.logs.push(old)}));return}
+      case 'opt':{const k=d.key,v=el.dataset.v;this.closeSheet();this.applyPick(k,v);return}
+      case 'g-dec':d.val=Math.max(d.min,d.val-d.step);break;
+      case 'g-inc':d.val=Math.min(d.max,d.val+d.step);break;
+      case 'g-sug':d.val=suggested();break;
+      case 'g-save':{const v=d.val,k=d.key;this.closeSheet();
+        if(k==='goal'){Store.set(s=>{s.goal=v});this.toast(`Goal set to ${U.f(v)}. Past days keep their goal.`)}
+        else{Store.set(s=>{s.prof.weight=v});this.toast(`Weight updated. Suggested goal is now ${U.f(suggested())}.`)}
+        return}
+    }
+    this.renderSheet();
+  }
+  onSheetInput(e){
+    if(!e.target.classList.contains('amt-in'))return;
+    const d=this.sheet.data,x=parseFloat(e.target.value);
+    if(!isNaN(x)&&x>0){d.ml=Math.min(2000,Math.max(1,Math.round(U.fromInput(x))));
+      const g=st().goal,nt=total()-(d.mode==='edit'?d.orig:0)+d.ml;
+      this.panel.querySelector('.pv').textContent=nt>=g?`Goal reached: ${U.f(nt)} of ${U.f(g)}`:`New total ${U.f(nt)} of ${U.f(g)}`;
+      this.panel.querySelector('.preview').classList.toggle('done',nt>=g);
+      if(d.mode==='add')this.panel.querySelector('[data-s=save]').textContent=`Add ${U.f(d.ml)}`;
+      this.panel.querySelectorAll('.presets button').forEach(b=>b.setAttribute('aria-pressed',Math.abs(+b.dataset.v-d.ml)<1));
+    }
+  }
+  onSheetChange(e){
+    const d=this.sheet&&this.sheet.data;if(!d)return;
+    if(e.target.dataset.s==='time-in'&&e.target.value){const [h,m]=e.target.value.split(':').map(Number);d.t=h*60+m}
+  }
+  /* Choice pickers */
+  openPick(k){
+    const r=st().rem,p=st().prof;
+    const range=(a,b,s)=>{const o=[];for(let t=a;t<=b;t+=s)o.push(t);return o};
+    const M={
+      start:{t:'Start time',opts:range(360,720,30).map(v=>[v,hm(v)]),cur:r.start},
+      end:{t:'End time',opts:range(1080,1410,30).map(v=>[v,hm(v)]),cur:r.end},
+      every:{t:'Repeat',opts:[30,45,60,90,120,180].map(v=>[v,`Every ${v} min`]),cur:r.every},
+      sound:{t:'Sound',opts:['Droplet','Chime','Pop','Silent'].map(v=>[v,v]),cur:r.sound},
+      msg:{t:'Message',opts:['Time for a glass of water','A sip now keeps you on track','Your water is waiting'].map(v=>[v,v]),cur:r.msg},
+      activity:{t:'Activity',opts:[['Low','Low · mostly sitting'],['Moderate','Moderate · some exercise'],['High','High · daily workouts']],cur:p.activity},
+      sex:{t:'Sex',opts:['Not set','Female','Male'].map(v=>[v,v]),cur:p.sex},
+      units:{t:'Units',opts:[['ml','Millilitres (ml)'],['oz','US fluid ounces (fl oz)']],cur:st().units},
+    };
+    if(k==='weight'){this.openStep('weight');return}
+    const m=M[k];this.openSheet('pick',{key:k,...m},true);
+  }
+  pickSheet(d){
+    if(this.sheet.dialog){
+      return `${this.head(d.t)}<div role="radiogroup" aria-label="${d.t}">${d.opts.map(([v,l])=>`<button class="opt" role="radio" aria-checked="${String(v)===String(d.cur)}" data-s="opt" data-v="${v}"><span class="radio ${String(v)===String(d.cur)?'on':''}"></span>${l}</button>`).join('')}</div>
+      <div class="dlg-actions"><button class="txtbtn" data-s="close">Cancel</button></div>`;
+    }
+    return `${this.head(d.t)}<div class="optlist" role="radiogroup" aria-label="${d.t}">${d.opts.map(([v,l])=>`<button class="opt" role="radio" aria-checked="${String(v)===String(d.cur)}" data-s="opt" data-v="${v}"><span>${l}</span>${String(v)===String(d.cur)?`<span class="ck">${ic('check',20)}</span>`:''}</button>`).join('')}</div>`;
+  }
+  applyPick(k,v){
+    const numKeys=['start','end','every'];
+    Store.set(s=>{
+      if(k==='units')s.units=v;
+      else if(['activity','sex'].includes(k))s.prof[k]=v;
+      else s.rem[k]=numKeys.includes(k)?+v:v;
+    });
+    if(k==='activity')this.toast(`Suggested goal is now ${U.f(suggested())}.`);
+  }
+  /* Stepper sheets (goal, weight) */
+  openGoal(){this.openStep('goal')}
+  openStep(k){
+    const d=k==='goal'?{key:k,t:'Daily goal',val:st().goal,min:1000,max:5000,step:U.oz?Math.round(OZ*2):50}
+      :{key:k,t:'Weight',val:st().prof.weight,min:30,max:200,step:1};
+    this.openSheet('goal',d,true);
+  }
+  stepSheet(d){
+    const isG=d.key==='goal',show=isG?U.v(d.val):d.val,unit=isG?U.name():'kg';
+    const body=`<div class="stepper">
+      <button class="round" data-s="g-dec" aria-label="Decrease" ${d.val<=d.min?'disabled':''}>${ic('minus',26)}</button>
+      <div class="amtbox" aria-live="polite"><span class="amt-num" style="display:inline-block">${show}</span><small>${unit}</small></div>
+      <button class="round" data-s="g-inc" aria-label="Increase" ${d.val>=d.max?'disabled':''}>${ic('plus',26)}</button></div>
+      ${isG?`<p class="helper">We suggest ${U.f(suggested())} for ${st().prof.weight} kg and ${st().prof.activity.toLowerCase()} activity. Past days keep the goal they had.</p>${d.val!==suggested()?`<button class="suggest" data-s="g-sug">Use ${U.f(suggested())}</button>`:''}`
+        :`<p class="helper">Only used to suggest a daily goal.</p>`}`;
+    if(this.sheet.dialog)return `${this.head(d.t)}${body}<div class="dlg-actions"><button class="txtbtn" data-s="close">Cancel</button><button class="txtbtn" data-s="g-save">Save</button></div>`;
+    return `${this.head(d.t)}${body}<button class="primary" data-s="g-save">Save</button>`;
+  }
+  /* Past day */
+  openDay(k){this.openSheet('day',{k})}
+  daySheet(d){
+    const [y,m,dd]=d.k.split('-').map(Number),date=new Date(y,m-1,dd),r=rec(date);
+    return `${this.head(fmtShort(date))}<div class="daysum"><span class="big">${U.f(r.total)}</span>of a ${U.f(r.goal)} goal · ${Math.round(r.total/r.goal*100)}%<br>
+      <span class="badge ${met(r)?'ok':''}" style="display:inline-block;margin-top:12px">${met(r)?'Goal met':'Under goal'}</span></div>
+      <p class="helper" style="text-align:left;margin-top:16px">In the full app you can open past days and edit their drinks. This demo only stores daily totals for past days.</p>
+      <button class="primary" data-s="close">Done</button>`;
+  }
+}
+
+/* ================= Presenter ================= */
+const stage=document.getElementById('stage');let apps=[];
+function fit(){
+  const phone=window.innerWidth<560;
+  document.body.classList.toggle('phone',phone);
+  const header=document.querySelector('.top').offsetHeight,hint=document.querySelector('.hint').offsetHeight;
+  apps.forEach(a=>{
+    const app=a.root;
+    if(phone){
+      const w=a.ios?402:412,z=window.innerWidth/w;
+      a.wrap.style.zoom=z;app.style.height=Math.floor((window.innerHeight-header)/z)+'px';return;
+    }
+    app.style.height='';
+    const w=a.ios?426:432,h=a.ios?898:937;
+    const availH=window.innerHeight-header-hint-80;
+    const availW=(window.innerWidth-(apps.length>1?96:32))/apps.length;
+    a.wrap.style.zoom=Math.min(1,Math.max(.35,Math.min(availH/h,availW/w)));
+  });
+}
+function setView(v){
+  if(!['ios','android','both'].includes(v))v='ios';
+  apps.forEach(a=>a.destroy());apps=[];
+  if(v==='both'&&window.innerWidth<560)v=/Android/i.test(navigator.userAgent)?'android':'ios';
+  if(v==='both'){apps.push(new App('ios',stage),new App('android',stage))}else apps.push(new App(v,stage));
+  document.querySelectorAll('.switch-view button').forEach(b=>b.setAttribute('aria-checked',b.dataset.view===v));
+  history.replaceState(null,'','#'+v);
+  try{localStorage.setItem(KEY+'-view',v)}catch(e){}
+  fit();
+}
+document.querySelectorAll('.switch-view button').forEach(b=>b.addEventListener('click',()=>setView(b.dataset.view)));
+document.querySelector('.switch-view').addEventListener('keydown',e=>{
+  if(!['ArrowLeft','ArrowRight'].includes(e.key))return;
+  const bs=[...document.querySelectorAll('.switch-view button')];let i=bs.findIndex(b=>b.getAttribute('aria-checked')==='true');
+  i=(i+(e.key==='ArrowRight'?1:-1)+bs.length)%bs.length;setView(bs[i].dataset.view);bs[i].focus();
+});
+document.getElementById('reset').addEventListener('click',()=>{Store.reset();apps.forEach(a=>{a.closeSheet();a.ui={tab:'today',range:'week',off:0,sel:null};a.render()});apps[0].toast('Demo data reset')});
+window.addEventListener('resize',fit);
+window.addEventListener('hashchange',()=>setView(location.hash.slice(1)));
+setInterval(()=>apps.forEach(a=>{if(!a.sheet)a.render()}),60000);
+Store.load();
+let initial=location.hash.slice(1);
+if(!initial){try{initial=localStorage.getItem(KEY+'-view')}catch(e){}}
+if(!initial)initial=/Android/i.test(navigator.userAgent)?'android':window.innerWidth>=1000?'both':'ios';
+setView(initial);
+</script>
+</body>
+</html>
