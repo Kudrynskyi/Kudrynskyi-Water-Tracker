@@ -8,10 +8,10 @@
 | Primary add | Prominent button in the thumb zone | FAB or filled button |
 | Sheets | Sheet with medium and large detents | Modal bottom sheet with drag handle |
 | Lists | Inset grouped lists | M3 lists with dividers or cards |
-| Switch | iOS toggle | M3 switch |
+| Switch | Native UISwitch, system green (owner's decision; WCAG 1.4.11 exempts unmodified system controls) | Native M3 Switch |
 | Segmented | Segmented control | Segmented buttons |
 | Icons | SF Symbols | Material Symbols Rounded |
-| Type | SF Pro text styles (Large Title 34, Title 2 22, Body 17, Footnote 13) | M3 type scale, Roboto Flex (Display S 36, Title L 22, Body L 16, Label M 12) |
+| Type | Inter (same family on both, owner's decision), HIG sizes (Large Title 34, Title 2 22, Body 17, Footnote 13), Dynamic Type via UIFontMetrics | Inter, M3 type scale (Display S 36, Title L 22, Body L 16, Label M 12), scales with system font size |
 | Minimum touch target | 44 x 44 pt | 48 x 48 dp |
 | Widgets | WidgetKit small and medium, lock screen, Live Activity | Glance widget, notification actions |
 

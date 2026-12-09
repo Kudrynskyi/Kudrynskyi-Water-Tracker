@@ -12,4 +12,4 @@
 
 App name: Daily Drink. Low-fi was dropped by the owner's decision. Open questions: dark mode now or later, and the team demo date.
 
-Known gaps: iOS text uses Inter in Figma because the SF Pro licence isn't accepted in this Figma account; ship SF Pro. Icons are placeholders for SF Symbols and Material Symbols. Dark mode values exist but no dark frames yet.
+Owner decisions (round 1 feedback): Inter on both platforms, native switches (iOS system green). Mobbin critique applied: week strip and missed-drink row on Today, week navigator on History, message row and time chips on Reminders, running total and typed amount on Add drink. Known gaps: Icons are placeholders for SF Symbols and Material Symbols. Dark mode values exist but no dark frames yet.
