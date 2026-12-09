@@ -1,10 +1,10 @@
-# Brief and working plan
+# Daily Drink: brief and working plan
 
 Live version with comments: [Working Plan & Brief](https://claude.ai/artifact/G2gMusP9t9WKsoCzySFDQL). This file is the repo copy.
 
 ## Product brief
 
-A mobile app that makes logging water take one tap and keeps people on track with a personal daily goal and well-timed reminders.
+Daily Drink is a mobile app that makes logging water take one tap and keeps people on track with a personal daily goal and well-timed reminders.
 
 **Problem.** Most people don't know how much they drink in a day. Existing trackers either make logging slow (pick a cup, pick a size, confirm) or nag with fixed-interval reminders that people mute within a week.
 
@@ -21,9 +21,9 @@ A mobile app that makes logging water take one tap and keeps people on track wit
 3. Send reminders that adapt to wake and sleep times and to what has already been logged.
 4. Show progress over days and weeks so the habit is visible.
 
-**In scope.** Onboarding, goal setup, today view, logging, history and stats, reminders, streaks, settings with Apple Health and Health Connect sync, and widgets.
+**In scope.** 5 dev-ready screens on iOS and Android (Today, History, Reminders, Profile, Add drink) from one shared design system, then a clickable prototype on GitHub.
 
-**Out of scope for now.** Social features, coaching content, paid plans and a watch app design.
+**Out of scope for now.** Onboarding and goal setup, widgets and Live Activities, a watch app, social features, coaching content and paid plans.
 
 **Proposed success metrics** (to agree with the team)
 
@@ -45,22 +45,22 @@ A mobile app that makes logging water take one tap and keeps people on track wit
 | 2 | Instructions and Skills | `CLAUDE.md`, `.claude/skills/`, `evals/` | |
 | 3 | Competitor analysis, 10 apps | `docs/02-competitor-analysis.md`, Mobbin collection | Owner approves |
 | 4 | UX research | `docs/03-ux-research.md`, flow diagrams | Owner approves |
-| 5 | Low-fi frames in Figma | Section `WT / Low-fi`, clickable main flow | Owner approves |
-| 6 | High-fi UI via Figma MCP and Mobbin MCP | Section `WT / Hi-fi`, light and dark | Owner approves |
-| 7 | Presentation on GitHub | `deck/` on GitHub Pages | |
+| 5 | Design system in Figma | Section `DD / Design system` in node 3519:23 | Owner reviews |
+| 6 | 5 dev-ready screens via Figma MCP and Mobbin MCP | Section `DD / Screens`, iOS and Android | Owner approves |
+| 7 | Clickable prototype on GitHub (owner builds) | GitHub Pages | |
 
-## The 9 screens
+Low-fi was dropped at the owner's request to go straight to dev-ready UI. The trade-off is that layout problems surface later, so the prototype is where to catch them before development.
 
-| # | Screen | Job | iOS pattern | Android pattern |
-| --- | --- | --- | --- | --- |
-| 1 | Welcome | Explain the value in one line, start setup | Full-screen onboarding, Sign in with Apple | Full-screen onboarding, Google sign-in |
-| 2 | Goal setup | Weight, activity, climate, wake and sleep times, then a suggested goal | Stepped form, wheel pickers | Stepped form, M3 sliders and time pickers |
-| 3 | Today | Progress toward the goal, one-tap quick add, today's log | Large title, tab bar | Top app bar, navigation bar, FAB |
-| 4 | Add drink | Custom amount, drink type, time | Sheet with detents | M3 bottom sheet |
-| 5 | History and stats | Week and month charts, averages, best days | Segmented control | Segmented buttons |
-| 6 | Reminders | Smart schedule between wake and sleep, quiet hours | Grouped list, toggles | M3 list, switches |
-| 7 | Streaks and achievements | Current streak, milestones | Cards, SF Symbols | Cards, Material Symbols |
-| 8 | Settings and health sync | Units, goal, Apple Health or Health Connect, theme | Inset grouped list | M3 list with sections |
-| 9 | Widgets and notification | Home and lock screen widgets with quick add, actionable reminder | WidgetKit, Live Activity | Glance widget, notification actions |
+## The 5 screens
 
-Every screen ships in light and dark mode. Coverage: all 9 on iOS, plus Android versions of screens 3, 4 and 5.
+Four are the tabs of a 4-item tab bar. The fifth is the Add drink sheet, which opens from Today and History.
+
+| # | Screen | Tab | Job | iOS pattern | Android pattern |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Today | Tab 1 | Progress toward the goal, one-tap quick add, today's log | Large title, tab bar, quick-add buttons | Top app bar, navigation bar, FAB |
+| 2 | History | Tab 2 | Week chart, days the goal was hit, average, streak, editable entries | Segmented control, inset list | Segmented buttons, M3 list |
+| 3 | Reminders | Tab 3 | Smart reminders between wake and sleep, quiet after a drink, preview | Grouped list, toggles | M3 list, switches |
+| 4 | Profile | Tab 4 | Daily goal, units, Apple Health or Health Connect, preferences | Inset grouped list | M3 list with sections |
+| 5 | Add drink | Sheet | Presets, custom amount, drink type, time | Sheet with detents | M3 modal bottom sheet |
+
+All screens meet WCAG 2.2 AA and are designed in light mode first. Dark mode comes after review.

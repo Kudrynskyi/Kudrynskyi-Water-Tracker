@@ -1,6 +1,6 @@
 ---
 name: building-lofi-frames
-description: Builds grayscale low-fidelity wireframes of the 9 Water Tracker screens in Figma through the Figma MCP, with real content, key states and a clickable main flow. Use after UX research is approved, or when a wireframe needs to change.
+description: Builds grayscale low-fidelity wireframes of the 9 Water Tracker screens in Figma through the Figma MCP, with real content, key states and a clickable main flow. Use only when the owner asks for wireframes. The current Daily Drink scope skips low-fi and goes straight to dev-ready screens.
 ---
 
 # Building low-fi frames
@@ -10,7 +10,7 @@ Copy this checklist:
 ```
 - [ ] 1. Load the figma-use skill, then Figma:create_session on file UdvBAGlkXwrpdcnKcTpRGa
 - [ ] 2. Get references for each screen (finding-mobbin-references)
-- [ ] 3. Create or reuse section "WT / Low-fi" on page 3518:22
+- [ ] 3. Create or reuse section "DD / Low-fi" inside node 3519:23
 - [ ] 4. Build the 9 iOS frames, then the 3 Android frames
 - [ ] 5. Add the required states
 - [ ] 6. Wire the prototype
