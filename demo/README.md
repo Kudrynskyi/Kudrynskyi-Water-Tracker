@@ -2,7 +2,7 @@
 
 `demo/index.html` is a clickable web demo of the 5 Daily Drink screens (Today, History, Reminders, Profile, Add drink) on iOS and Android, built from the Figma frames in `DD / Screens`. It's a single HTML file with no build step.
 
-Live: https://kudrynskyi.github.io/Kudrynskyi-Water-Tracker/demo/
+Live (after the PR is merged and Pages is on): https://kudrynskyi.github.io/Kudrynskyi-Water-Tracker/demo/
 
 - The switcher at the top shows iOS, Android, or both side by side. `#ios`, `#android` and `#both` in the URL open a view directly.
 - Logging, editing and deleting drinks updates the ring, streak, week strip, History and Reminders on both platforms.
