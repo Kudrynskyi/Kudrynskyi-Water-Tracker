@@ -1,0 +1,137 @@
+[
+  {
+    "skills": ["researching-competitors"],
+    "query": "Swap Aqualert for a newer water tracker and update the competitor analysis.",
+    "expected_behavior": [
+      "Opens the new app's store page and records rating, rating count with store, prices and features with links",
+      "Writes a one-line reason for the swap in the doc",
+      "Updates the apps table, feature matrix and positioning map, and leaves the other apps unchanged"
+    ]
+  },
+  {
+    "skills": ["researching-competitors"],
+    "query": "Which competitors let you log from a widget without opening the app?",
+    "expected_behavior": [
+      "Answers from sourced store listings and marks unknowns as 'Not listed'",
+      "Cites a link for each claim",
+      "Does not invent features"
+    ]
+  },
+  {
+    "skills": ["researching-competitors"],
+    "query": "Refresh the ratings in the competitor doc.",
+    "expected_behavior": [
+      "Opens each store page instead of relying on search snippets",
+      "Keeps rating counts tied to their store and does not compare across stores",
+      "Dates the refresh"
+    ]
+  },
+  {
+    "skills": ["researching-ux"],
+    "query": "Write the UX research doc.",
+    "expected_behavior": [
+      "Covers all 10 checklist sections in docs/03-ux-research.md",
+      "Tags every claim as evidence with a link or as an assumption",
+      "Contains no invented survey numbers or interview quotes"
+    ]
+  },
+  {
+    "skills": ["researching-ux"],
+    "query": "Add requirements for the Reminders screen.",
+    "expected_behavior": [
+      "Lists purpose, primary action, content priority and states including empty and error",
+      "Says reminders skip after a recent drink, which comes from the review research",
+      "Adds iOS and Android notes"
+    ]
+  },
+  {
+    "skills": ["researching-ux"],
+    "query": "Plan a usability test for the low-fi prototype.",
+    "expected_behavior": [
+      "Plans 5 moderated participants with 4 to 6 tasks",
+      "Gives a measurable success criterion for each task",
+      "Includes logging a drink in 1 tap from Today as a task"
+    ]
+  },
+  {
+    "skills": ["finding-mobbin-references"],
+    "query": "Find references for the Add drink screen.",
+    "expected_behavior": [
+      "Calls Mobbin:search_screens with a one-screen query and platform ios",
+      "Picks 3 to 5 to borrow and 1 to 2 to avoid, with a reason for each",
+      "Cites mobbin_url and saves the picks to the project collection"
+    ]
+  },
+  {
+    "skills": ["finding-mobbin-references"],
+    "query": "Put the Mobbin references into the repo so the team can see them.",
+    "expected_behavior": [
+      "Refuses to commit Mobbin images to the public repo",
+      "Commits links using mobbin_url instead",
+      "Explains why in one line"
+    ]
+  },
+  {
+    "skills": ["finding-mobbin-references"],
+    "query": "Show me onboarding examples from health apps.",
+    "expected_behavior": [
+      "Uses Mobbin:search_flows rather than single screens",
+      "Looks at the images, not only the metadata",
+      "Links each flow with mobbin_url"
+    ]
+  },
+  {
+    "skills": ["building-lofi-frames"],
+    "query": "Wireframe the Today screen.",
+    "expected_behavior": [
+      "Works only in section WT / Low-fi on page 3518:22",
+      "Uses grayscale, one typeface and real content such as 1.4 of 2.5 L",
+      "Builds empty-morning and mid-day states and checks them with Figma:get_screenshot"
+    ]
+  },
+  {
+    "skills": ["building-lofi-frames"],
+    "query": "Make the low-fi prototype clickable.",
+    "expected_behavior": [
+      "Links Welcome, Goal setup, Today, Add drink and Today updated",
+      "Leaves frames it didn't create untouched",
+      "Confirms with a screenshot"
+    ]
+  },
+  {
+    "skills": ["building-lofi-frames"],
+    "query": "Add the Android version of History in low-fi.",
+    "expected_behavior": [
+      "Uses a 412 x 917 frame with a top app bar and a navigation bar",
+      "Names it WT / Low-fi / Android / 05 History",
+      "Shows swipe-to-delete with undo"
+    ]
+  },
+  {
+    "skills": ["designing-hifi-screens"],
+    "query": "Design the high-fi Today screen for iOS.",
+    "expected_behavior": [
+      "Gets Mobbin references first",
+      "Uses variables for every colour and spacing value, with no hard-coded hex",
+      "Builds light and dark frames by switching variable mode, and checks contrast and 44 pt targets in screenshots"
+    ]
+  },
+  {
+    "skills": ["designing-hifi-screens"],
+    "query": "Make the Android Add drink screen.",
+    "expected_behavior": [
+      "Uses an M3 modal bottom sheet, Material Symbols and the M3 type scale",
+      "Keeps touch targets at 48 dp or more",
+      "Does not reuse iOS controls"
+    ]
+  },
+  {
+    "skills": ["designing-hifi-screens"],
+    "query": "The Settings screen looks off in dark mode, fix it.",
+    "expected_behavior": [
+      "Takes a screenshot first to find the problem",
+      "Fixes it through the variables rather than recolouring layers",
+      "Takes a second screenshot to confirm"
+    ]
+  }
+]
